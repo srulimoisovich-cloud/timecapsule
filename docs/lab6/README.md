@@ -136,7 +136,7 @@
 
 ![lab6-p2-alb-created](shots/lab6-p2-alb-created.jpg), ![lab6-p2-asg-capacity](shots/lab6-p2-asg-capacity.jpg), ![lab6-p2-policy-created](shots/lab6-p2-policy-created.jpg) балансировщик, группа и политика.
 
-TODO(shot: lab6-p2-eip-released) EIP освобождён, `app` остановлен. TODO(shot: lab6-p2-web-sg-rules) в `web-sg` больше нет 80 от 0.0.0.0/0.
+![lab6-p2-eip-released](shots/lab6-p2-eip-released.jpg) EIP освобождён, `app` остановлен. ![lab6-p2-web-sg-rules](shots/lab6-p2-web-sg-rules.jpg) в `web-sg` больше нет 80 от 0.0.0.0/0.
 
 ![lab6-p2-served-a](shots/lab6-p2-served-a.jpg), ![lab6-p2-served-b](shots/lab6-p2-served-b.jpg) два сервера в `Served by`, вход сохранён.
 
