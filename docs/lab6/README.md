@@ -163,7 +163,7 @@ ADR: [0005. Сессии в DynamoDB, а не sticky](../adr/0005-session-storag
 ## Грабли
 
 - Первый снимок образа сделал до того, как удалил файлы сессий. `rm` от `ec2-user` не сработал: файлы принадлежат apache. Пришлось `sudo`, образ удалил и снял заново.
-- `.env` на сервере при `sed`/`printf` меняет группу, как и в ЛР4. Добавлял ключ через `sudo sh -c`, группа `apache` осталась.
+- В ЛР4 `sed -i` на `.env` сменил группу файла, и приложение дало 500. В этот раз строку `SESSIONS_TABLE` дописал через `sudo sh -c '... >>'`, файл остался с группой `apache` (проверил `ls -l`).
 - `/health` при остановленной базе даёт 500. В части 2 это сразу видно по группе: цели уходят в `unhealthy`.
 - TODO(fill: что ещё сломалось при создании группы и политики, если сломалось).
 
@@ -178,3 +178,9 @@ TODO(fill: письменные ответы на вопросы из задан
 ## Итог
 
 TODO(fill: что построено, сколько стоило, что остановлено и удалено). Балансировщик и группа удалены, таблица, целевая группа, политика, образ и шаблон оставлены. База, bastion и приложение остановлены.
+
+## Ссылки
+
+- [Target tracking в Auto Scaling](https://docs.aws.amazon.com/autoscaling/ec2/userguide/as-scaling-target-tracking.html)
+- [TTL в DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)
+- [Application Load Balancer: введение](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html)
