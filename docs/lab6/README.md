@@ -1,0 +1,180 @@
+# ЛР6. Масштабирование и балансировка нагрузки. ALB, Auto Scaling, DynamoDB (TimeCapsule)
+
+- ФИО: Борденюк Иван (Bordeniuc Ivan)
+- Группа: I2402
+- Специальность: Informatică
+- Уровень: продвинутый (Часть 1 + Часть 2, задания 1-7)
+- Репозиторий: https://github.com/srulimoisovich-cloud/timecapsule (публичный)
+- ADR: [0005. Сессии в DynamoDB, а не sticky](../adr/0005-session-storage.md)
+- Схема: [arch.png](arch.png)
+- Прошлые отчёты: [ЛР2](../../README.md), [ЛР3](../lab3/README.md), [ЛР4](../lab4/README.md), [ЛР5](../lab5/README.md)
+
+## Коротко
+
+Поднял ALB и группу Auto Scaling на двух зонах: сначала учебную на nginx (Часть 1), потом настоящую на приложении. Сессии перенёс из файлов на диске в DynamoDB, иначе вход слетает при смене сервера. TODO(fill: сколько серверов было на пике, сколько длилась нагрузка, что стоило).
+
+Как сняты рисунки. Консоль AWS: настоящие снимки из Chrome (номер аккаунта и домашний IP закрыты). Терминал: настоящий вывод команд, нарисованный из логов. Схема нарисована руками по официальным иконкам.
+
+Теги на всём: `Name`, `Project=timecapsule`, `Environment=dev`, `Owner=ivanbordeniuc`, `Lab=lab6`, плюс `Team=solo`, `Stack=php`.
+
+| Ресурс | Имя / ID | Что это |
+| --- | --- | --- |
+| SG балансировщика части 1 | `lab6-lb` | 80 от 0.0.0.0/0 |
+| SG учебных серверов | `lab6-nodes` | 80 только от `lab6-lb`, 22 только от `bastion-sg` |
+| Целевая группа части 1 | `lab6-tg` | HTTP 80, `/health`, интервал 10 с, таймаут 2 с, 2/2 |
+| Шаблон части 1 | `lab6-lt` | AL2023, `t3.micro`, nginx из user data, IMDSv2 |
+| Группа части 1 | `lab6-asg` | 2/2/4, `public-a` + `public-b`, политика `lab6-scale-reqs` (50) |
+| Балансировщик части 1 | `lab6-alb` | Internet-facing, `public-a` + `public-b` |
+| SG балансировщика | `timecapsule-dev-alb-public-sg` | 80 от 0.0.0.0/0 |
+| Таблица сессий | `timecapsule-dev-sessions` | ключ `id` (String), On-demand, TTL `expires` |
+| Политика сессий | `timecapsule-dev-app-sessions` | GetItem, PutItem, UpdateItem, DeleteItem на эту таблицу, прикреплена к `timecapsule-dev-app-role` |
+| Целевая группа | `timecapsule-dev-tg` | HTTP 80, `/health` приложения, интервал 10 с, 2/2 |
+| Образ | `timecapsule-dev-app-lab6` (`ami-030393e7772a30970`) | снят с `app` после выпуска версии с сессиями в DynamoDB |
+| Шаблон | `timecapsule-dev-app-lt` (`lt-0bde73f75e8c6d1c0`) | из образа, `t3.micro`, роль `timecapsule-dev-app-role`, SG `timecapsule-dev-web-sg` |
+| Балансировщик | `timecapsule-dev-alb` | TODO(shot) создан, удалён в конце |
+| Группа | `timecapsule-dev-asg` | 2/2/4, `public-a` + `public-b`, политика `timecapsule-dev-scale-on-requests` (50) |
+
+---
+
+## Часть 1. Базовый уровень
+
+Учебная группа на nginx, всё создано и удалено. Здесь только то, что делалось из CLI: группы безопасности, целевая группа и шаблон. Балансировщик, группа и политика масштабирования создавались в консоли.
+
+### Задание 1. Балансировщик
+
+Группы безопасности `lab6-lb` и `lab6-nodes` и целевая группа `lab6-tg` созданы из CLI, теги те же.
+
+![SG](shots/lab6-sg6.jpg)
+
+Группы и правила. В `lab6-nodes` HTTP только от `lab6-lb`, ssh только от `bastion-sg`.
+
+![TG](shots/lab6-tg6.jpg)
+
+Целевая группа с проверкой `/health` каждые 10 секунд.
+
+TODO(shot: lab6-p1-alb-form-network) и TODO(shot: lab6-p1-alb-created) балансировщик `lab6-alb` в двух публичных подсетях, listener HTTP:80 на `lab6-tg`.
+
+TODO(shot: lab6-p1-alb-503) ответ сразу после создания, до группы: 503.
+
+ответ: 503, потому что целевая группа пустая и исправных целей нет. Зачем две зоны: если одна зона падает, балансировщик работает из второй, а его узлы живут в двух подсетях сразу.
+
+### Задание 2. Группа Auto Scaling
+
+Шаблон `lab6-lt` без подсети: подсеть выбирает группа. Шаблон и его версия в CLI:
+
+![LT](shots/lab6-lt6.jpg)
+
+Версия 1 шаблона `lab6-lt`: AMI AL2023, `t3.micro`, `lab6-nodes`, IMDSv2 обязателен.
+
+TODO(shot: lab6-p1-asg-capacity) группа `lab6-asg` 2/2/4 из `lab6-lt`, `ELB health checks`, grace 300 с.
+
+TODO(shot: lab6-p1-policy-created) политика `lab6-scale-reqs`, target tracking по `Application Load Balancer request count per target`, цель 50, warmup 45 с.
+
+TODO(shot: lab6-p1-targets-healthy) обе цели `healthy`.
+
+TODO(shot: lab6-p1-server-a) и TODO(shot: lab6-p1-server-b) два разных сервера в ответе балансировщика (hostname и зона).
+
+ответ: TODO(fill: что отвечает ALB на разных обновлениях). Группа Auto Scaling управляет количеством серверов и запускает их по шаблону. Целевая группа только список адресов, на которые балансировщик шлёт запросы, и проверка, живы ли они. В шаблоне нет подсети, потому что группа должна иметь возможность запускать сервер в любой из выбранных зон.
+
+### Задание 3. Нагрузка
+
+Нагрузка запускалась с ноутбука скриптом `files/load-lab6.sh`: три параллельных цикла `curl` на 600 секунд.
+
+TODO(shot: lab6-p1-alarm-history) переход тревоги `AlarmHigh` в `ALARM`, время.
+
+TODO(shot: lab6-p1-alarm-graph) график `RequestCountPerTarget`.
+
+TODO(shot: lab6-p1-activity-up) вкладка `Activity`: группа выросла, в `Cause` причина.
+
+TODO(shot: lab6-p1-activity-down) группа вернулась к двум серверам.
+
+ответ: TODO(fill: сколько серверов запустила группа на пике и почему не больше четырёх; почему метрика упала после запуска новых серверов). По документации AWS тревога на уменьшение ждёт 15 минут низких значений, а на увеличение срабатывает быстрее, поэтому вверх группа идёт быстрее. TODO(fill: подтвердить таймингами из `Activity` и истории тревог).
+
+### Завершение Части 1
+
+Группа `lab6-asg` удалена, балансировщик `lab6-alb` удалён, целевая группа, шаблон и две группы безопасности удалены. TODO(shot: lab6-p1-cleanup-empty).
+
+---
+
+## Часть 2. Продвинутый уровень
+
+Приложение уже хранит вложения в S3 и данные в RDS. Оставалось перенести сессии: без этого пользователь, вошедший на одном сервере, на другом не залогинен.
+
+### Задание 4. Сессии в DynamoDB
+
+Таблица `timecapsule-dev-sessions` (ключ `id`, String, On-demand, TTL по `expires`) создана из CLI. Для PHP-варианта `open_capsules_php_functional` ключ и атрибут TTL именно такие.
+
+![DDB](shots/lab6-ddb6.jpg)
+
+Таблица активна, TTL включён по атрибуту `expires`.
+
+![IAM](shots/lab6-iam6.jpg)
+
+Политика `timecapsule-dev-app-sessions` даёт ровно четыре действия на эту таблицу и прикреплена к роли `timecapsule-dev-app-role` рядом с политикой S3.
+
+Код: `src/bootstrap.php`, функция `start_session()`. Вместо `session_save_path()` подключён `Aws\DynamoDb\SessionHandler`, клиент DynamoDB берёт регион из `AWS_REGION` и ключей не требует. Имя таблицы в `SESSIONS_TABLE` (в `.env.example` и в `.env` сервера). Коммит `2244630 sessions: keep login sessions in dynamodb`.
+
+![deploy](shots/lab6-deploy6-run.jpg)
+
+Выпуск на `app`: `init-db`, перезагрузка php-fpm, `/health` = 200 через базу, коммит на сервере совпадает с `main`.
+
+TODO(shot: lab6-p2-session-item) элемент сессии в `Explore table items` (ID и CSRF закрыты). TODO(fill: количество элементов после входа).
+
+ответ: TODO(fill: ответ пользователя о входе). Сессии в файлах нельзя оставить, потому что каждый сервер будет держать свои файлы, и запрос на другой сервер не увидит вход. Node.js тут не при чём, в PHP `initialized: true` не нужен.
+
+### Задание 5. Приложение в группе Auto Scaling
+
+Образ `timecapsule-dev-app-lab6` (`ami-030393e7772a30970`) снят с `app` после выпуска. Перед снимком удалены `~/.pgpass` и файлы сессий из `storage/sessions/` (через `sudo`, файлы принадлежат apache). Первый снимок пришлось удалить и сделать заново: в нём остались старые файлы сессий.
+
+![ami](shots/lab6-ami6.jpg)
+
+Образ `available`, теги `Lab=lab6`, `Owner=ivanbordeniuc`.
+
+![lt-app](shots/lab6-lt-app6.jpg)
+
+Шаблон `timecapsule-dev-app-lt` из образа: роль приложения, SG `timecapsule-dev-web-sg` (HTTP только от `timecapsule-dev-alb-public-sg`, 22 от bastion, база доступна так же, как у `app`), IMDSv2.
+
+TODO(shot: lab6-p2-alb-created), TODO(shot: lab6-p2-asg-capacity), TODO(shot: lab6-p2-policy-created) балансировщик, группа и политика.
+
+TODO(shot: lab6-p2-eip-released) EIP освобождён, `app` остановлен. TODO(shot: lab6-p2-web-sg-rules) в `web-sg` больше нет 80 от 0.0.0.0/0.
+
+TODO(shot: lab6-p2-served-a), TODO(shot: lab6-p2-served-b) два сервера в `Served by`, вход сохранён.
+
+ответ: TODO(fill: что изменилось в ответах). EIP больше не нужен, потому что вход к серверам идёт через балансировщик по DNS-имени, и адреса серверов меняются. У всех серверов одинаковые `.env` и секреты, потому что они запущены из одного образа и должны ходить в одну базу. Если базу остановить, `/health` вернёт 500, цели станут `unhealthy`, и группа начнёт менять серверы. Сайт без базы всё равно не работает, поэтому это не баг, а ожидаемое поведение.
+
+### Задание 6. Нагрузка на приложение
+
+Нагрузка тем же скриптом на DNS `timecapsule-dev-alb`, пользователь в это время открывал капсулы и создал новую.
+
+TODO(shot: lab6-p2-alarm-history), TODO(shot: lab6-p2-activity), TODO(shot: lab6-p2-metric) тревоги, `Activity` и метрика.
+
+ответ: TODO(fill: входил ли пользователь заново во время роста и уменьшения группы, и почему). Сессия лежит в DynamoDB, а не на сервере, поэтому смена сервера её не трогает. Единственное, что выкидывает из системы, это 15 минут простоя (`session_lifetime` 900 секунд).
+
+### Задание 7. Архитектура и решение
+
+Схема обновлена по образцу ЛР5: ALB и группа в двух публичных подсетях, таблица сессий снаружи VPC.
+
+![arch](arch.png)
+
+ADR: [0005. Сессии в DynamoDB, а не sticky](../adr/0005-session-storage.md). Сравнил три варианта: sticky sessions, таблица в RDS и DynamoDB.
+
+---
+
+## Грабли
+
+- Первый снимок образа сделал до того, как удалил файлы сессий. `rm` от `ec2-user` не сработал: файлы принадлежат apache. Пришлось `sudo`, образ удалил и снял заново.
+- `.env` на сервере при `sed`/`printf` меняет группу, как и в ЛР4. Добавлял ключ через `sudo sh -c`, группа `apache` осталась.
+- `/health` при остановленной базе даёт 500. В части 2 это сразу видно по группе: цели уходят в `unhealthy`.
+- TODO(fill: что ещё сломалось при создании группы и политики, если сломалось).
+
+## Q&A
+
+1. Путь запроса: браузер -> DNS `timecapsule-dev-alb` -> балансировщик на `timecapsule-dev-tg` -> один из серверов группы (nginx -> PHP-FPM) -> сессия читается из `timecapsule-dev-sessions` по cookie -> приложение шлёт SQL в `db.timecapsule.internal` (CNAME на `timecapsule-dev-rds`) по TLS.
+2. Проверка балансировщика смотрит, отвечает ли цель на `/health` и можно ли слать ей запросы. Проверка группы Auto Scaling смотрит, нужно ли заменить сервер (ELB checks: если балансировщик считает цель нездоровой, группа её меняет). Первая решает, куда слать трафик, вторая решает, нужен ли новый сервер.
+3. При отказе зоны `eu-central-1a` балансировщик и группа продолжают работать из `1b`. Но база `timecapsule-dev-rds` стоит в `1a`, без неё приложение не отвечает. Это тот же единственный узел, что в ЛР5.
+
+TODO(fill: письменные ответы на вопросы из заданий, если формулировки изменятся при замерах).
+
+## Итог
+
+TODO(fill: что построено, сколько стоило, что остановлено и удалено). Балансировщик и группа удалены, таблица, целевая группа, политика, образ и шаблон оставлены. База, bastion и приложение остановлены.
