@@ -42,10 +42,24 @@ if (PHP_SAPI !== 'cli') {
     });
 }
 
-// Sessions are plain files in storage/sessions/.
+// Sessions are items in the DynamoDB table SESSIONS_TABLE, so every server behind
+// the load balancer sees the same login. The server role gives access, no keys here.
+function sessions_client(): Aws\DynamoDb\DynamoDbClient
+{
+    static $client = null;
+    return $client ??= new Aws\DynamoDb\DynamoDbClient([
+        'version' => 'latest',
+        'region'  => config('AWS_REGION', 'eu-central-1'),
+    ]);
+}
+
 function start_session(): void
 {
-    session_save_path(ROOT_DIR . '/storage/sessions');
+    $handler = Aws\DynamoDb\SessionHandler::fromClient(sessions_client(), [
+        'table_name'       => config('SESSIONS_TABLE', 'timecapsule-dev-sessions'),
+        'session_lifetime' => 900, // idle for 15 minutes = logged out
+    ]);
+    session_set_save_handler($handler, true);
     session_name('timecapsule_session');
     session_set_cookie_params([
         'httponly' => true,
