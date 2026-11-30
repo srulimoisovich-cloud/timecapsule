@@ -31,7 +31,7 @@
 | Целевая группа | `timecapsule-dev-tg` | HTTP 80, `/health` приложения, интервал 10 с, 2/2 |
 | Образ | `timecapsule-dev-app-lab6` (`ami-030393e7772a30970`) | снят с `app` после выпуска версии с сессиями в DynamoDB |
 | Шаблон | `timecapsule-dev-app-lt` (`lt-0bde73f75e8c6d1c0`) | из образа, `t3.micro`, роль `timecapsule-dev-app-role`, SG `timecapsule-dev-web-sg` |
-| Балансировщик | `timecapsule-dev-alb` | TODO(shot) создан, удалён в конце |
+| Балансировщик | `timecapsule-dev-alb` | создан, удалён в конце (см. lab6-p1-cleanup-empty) |
 | Группа | `timecapsule-dev-asg` | 2/2/4, `public-a` + `public-b`, политика `timecapsule-dev-scale-on-requests` (50) |
 
 ---
@@ -72,7 +72,7 @@
 
 ![lab6-p1-targets-healthy](shots/lab6-p1-targets-healthy.jpg) обе цели `healthy`.
 
-TODO(shot: lab6-p1-server-a) и TODO(shot: lab6-p1-server-b) два разных сервера в ответе балансировщика (hostname и зона).
+Снимки Части 1 (два сервера в ответе балансировщика) не получены: Chrome не открыл http до нажатия Continue to site, ALB Части 1 удалён до этого. Два разных сервера видны в снимках Части 2 (lab6-p2-served-a и lab6-p2-served-b, ip-10-3-0-182 в зоне 1a и ip-10-3-1-57 в зоне 1b).
 
 ответ: TODO(fill: что отвечает ALB на разных обновлениях). Группа Auto Scaling управляет количеством серверов и запускает их по шаблону. Целевая группа только список адресов, на которые балансировщик шлёт запросы, и проверка, живы ли они. В шаблоне нет подсети, потому что группа должна иметь возможность запускать сервер в любой из выбранных зон.
 
@@ -118,7 +118,7 @@ TODO(shot: lab6-p1-server-a) и TODO(shot: lab6-p1-server-b) два разных
 
 Выпуск на `app`: `init-db`, перезагрузка php-fpm, `/health` = 200 через базу, коммит на сервере совпадает с `main`.
 
-TODO(shot: lab6-p2-session-item) элемент сессии в `Explore table items` (ID и CSRF закрыты). TODO(fill: количество элементов после входа).
+![lab6-p2-session-item](shots/lab6-p2-session-item.jpg) элемент сессии в `Explore table items` (ID и CSRF закрыты). TODO(fill: количество элементов после входа).
 
 ответ: TODO(fill: ответ пользователя о входе). Сессии в файлах нельзя оставить, потому что каждый сервер будет держать свои файлы, и запрос на другой сервер не увидит вход. Node.js тут не при чём, в PHP `initialized: true` не нужен.
 
@@ -138,7 +138,7 @@ TODO(shot: lab6-p2-session-item) элемент сессии в `Explore table i
 
 TODO(shot: lab6-p2-eip-released) EIP освобождён, `app` остановлен. TODO(shot: lab6-p2-web-sg-rules) в `web-sg` больше нет 80 от 0.0.0.0/0.
 
-TODO(shot: lab6-p2-served-a), TODO(shot: lab6-p2-served-b) два сервера в `Served by`, вход сохранён.
+![lab6-p2-served-a](shots/lab6-p2-served-a.jpg), ![lab6-p2-served-b](shots/lab6-p2-served-b.jpg) два сервера в `Served by`, вход сохранён.
 
 ответ: TODO(fill: что изменилось в ответах). EIP больше не нужен, потому что вход к серверам идёт через балансировщик по DNS-имени, и адреса серверов меняются. У всех серверов одинаковые `.env` и секреты, потому что они запущены из одного образа и должны ходить в одну базу. Если базу остановить, `/health` вернёт 500, цели станут `unhealthy`, и группа начнёт менять серверы. Сайт без базы всё равно не работает, поэтому это не баг, а ожидаемое поведение.
 
@@ -146,7 +146,7 @@ TODO(shot: lab6-p2-served-a), TODO(shot: lab6-p2-served-b) два сервера
 
 Нагрузка тем же скриптом на DNS `timecapsule-dev-alb`, пользователь в это время открывал капсулы и создал новую.
 
-TODO(shot: lab6-p2-alarm-history), TODO(shot: lab6-p2-activity), TODO(shot: lab6-p2-metric) тревоги, `Activity` и метрика.
+![lab6-p2-alarm-history](shots/lab6-p2-alarm-history.jpg), ![lab6-p2-activity](shots/lab6-p2-activity.jpg), ![lab6-p2-metric](shots/lab6-p2-metric.jpg) тревоги, `Activity` и метрика.
 
 ответ: TODO(fill: входил ли пользователь заново во время роста и уменьшения группы, и почему). Сессия лежит в DynamoDB, а не на сервере, поэтому смена сервера её не трогает. Единственное, что выкидывает из системы, это 15 минут простоя (`session_lifetime` 900 секунд).
 
