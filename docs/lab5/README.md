@@ -73,7 +73,11 @@
 ![lab5-create-6-protection](shots/lab5-create-6-protection.jpg)
 ![lab5-db-available](shots/lab5-db-available.jpg)
 
-Версия по умолчанию в форме: PostgreSQL 18.3-R2. Сначала поставил копии на 7 дней: `Create database` ответила `The specified backup retention period exceeds the maximum available to free tier customers`, оставил 1 день. Пароль выдала RDS (`Auto generate password`). Включил шифрование и `Deletion protection`, начальная база `lab5`, 7 тегов.
+Версия по умолчанию в форме: PostgreSQL 18.3-R2. Сначала поставил копии на 7 дней: `Create database` ответила `The specified backup retention period exceeds the maximum available to free tier customers`, оставил 1 день (ошибка на рисунке ниже). Пароль выдала RDS (`Auto generate password`). Включил шифрование и `Deletion protection`, начальная база `lab5`, 7 тегов.
+
+![lab5-create-7-free-plan-error](shots/lab5-create-7-free-plan-error.jpg) ошибка Free plan при копиях на 7 дней.
+
+Отклонение от требования «PostgreSQL последней версии» (часть 1): в журнале на 04:49 записано, что новейшая версия RDS для PostgreSQL была 18.6, а база создана на 18.3-R2. Причина выбора 18.3 в журнале не записана.
 
 ответ: проверить доступ можно с обеих сторон: с `lab5-tmp-web` соединение идёт (задание 3), с ноутбука и с `app`, который не входит в `lab5-clients-sg`, порт молчит и `psql` упирается в таймаут (рисунок ниже); в SG базы при этом одно правило. Зона `eu-central-1a` потому, что там `public-a`, где живёт `app`: приложение и база в одной зоне не платят за межзонный трафик и не добавляют задержку, а резерва в другой зоне у Single-AZ всё равно нет. `Deletion protection` не даёт удалить экземпляр из консоли, CLI или скриптом по ошибке (сначала надо выключить флаг). От `DROP TABLE` и `DELETE`, от остановки базы, от неудачных миграций, а также от того, кто имеет право выключить флаг, она не защищает.
 
@@ -151,7 +155,7 @@
 ![lab5-schedule-created](shots/lab5-schedule-created.jpg)
 ![lab5-schedule-stopped-event](shots/lab5-schedule-stopped-event.jpg)
 
-Тестовое выражение `cron(38 8 * * ? *)` (Europe/Chisinau), поле `Day of the week` дважды получило `??` и я его перепечатал. Расписание сработало в 08:38:28, `DB instance stopped` в 08:42 (около 4,5 минут). Затем отредактировал выражение на `0 23 * * ? *` и запустил базу: Available в 08:49, endpoint тот же.
+Тестовое выражение `cron(38 8 * * ? *)` (Europe/Chisinau), поле `Day of the week` дважды получило `??` и я его перепечатал. Расписание сработало в 08:38:28, `DB instance stopped` в 08:42 (около 4,5 минут). Затем отредактировал выражение на `0 23 * * ? *` и запустил базу: Available в 08:50 (журнал: 08:50:04), endpoint тот же.
 
 ответ: расписание не вхожий в мою учётную запись сервис, действует только от роли: у него нет моих прав и не должно быть. Отдельная роль даёт именно то, что нужно, и ничего сверх (принцип наименьших прав), а брать её на себя может только `scheduler.amazonaws.com` из моего аккаунта. Роль остановит ровно одну базу, потому что в политике один action `rds:StopDBInstance` и один ARN `...:db:timecapsule-dev-rds`, без `*`: другую базу, запуск или удаление расписание не тронет, даже если его подменят.
 
@@ -167,7 +171,7 @@
 
 ![lab5-p2-migrate](shots/lab5-p2-migrate.jpg)
 
-ответ приложения не открывал от выгрузки до переключения: `pg_dump` на `app`, загрузка в RDS; количества users 2 и capsules 2 в обеих базах совпали, дамп удалён..
+Приложение от выгрузки до переключения не открывал (предупреждение из задания). Выгрузка `pg_dump` с `app`, загрузка в RDS; количества users 2 и capsules 2 в обеих базах совпали, дамп удалён.
 
 ### Задание 10. Переключение
 
@@ -185,6 +189,8 @@
 ![lab5-reboot-health](shots/lab5-reboot-health.jpg)
 ![lab5-rds-events](shots/lab5-rds-events.jpg)
 Reboot (форма без failover, Single-AZ): `/health` отвечал 500 около 11 секунд (06:52:27-06:52:37 UTC), потом снова 200. Stop/Start: остановка 4-5 минут, старт около 5, endpoint не изменился. При остановленной базе `/health` даёт 500 (приложение без базы не работает). Повторный `StopDBInstance` на остановленной: `InvalidDBInstanceState`.
+
+ответ: во время перезагрузки `/health` отвечал 500 около 11 секунд, потом снова 200 без вмешательства. Endpoint после остановки и запуска не изменился (журнал, 08:50:04). Расписание в этом тесте на уже остановленной базе не запускалось, поэтому его ошибку я не видел. Ошибку я получил от ручного повторного `StopDBInstance`: `InvalidDBInstanceState ... is not in available state` (`logs/p2-stopped.txt`). Расписание вызывает ту же операцию, так что по логике получит ту же ошибку, но это не проверено.
 
 ### Задание 12. CloudTrail
 
@@ -220,7 +226,7 @@ Reboot (форма без failover, Single-AZ): `/health` отвечал 500 о�
 
 ## Итог
 
-`timecapsule-dev-rds` остановлена (Stopped), расписание Enabled, `app` и `bastion` остановлены, `db-server` и `lab5-tmp-web` удалены. Платят диск RDS, Elastic IP `app`, зона Route 53 и диски EBS.
+На конец ЛР5 (по журналу, 15:00 UTC+2): `timecapsule-dev-rds` остановлена (Stopped), расписание Enabled, `app` и `bastion` остановлены, `db-server` и `lab5-tmp-web` удалены. Платят диск RDS, Elastic IP `app`, зона Route 53 и диски EBS. Позже, в ЛР6 и ЛР7, сервер и база запускались снова, поэтому это состояние на конец ЛР5, а не текущее.
 
 ## Ссылки
 
