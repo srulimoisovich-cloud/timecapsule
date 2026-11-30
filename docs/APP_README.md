@@ -19,8 +19,8 @@ src/helpers.php                  config(), e(), view(), redirect(), flash(), tim
 src/csrf.php                     CSRF token for all forms
 src/auth.php                     current user, login/logout, AUTH_ENABLED switch
 src/storage.php                  save / delete / stream uploaded files (local disk)
-src/mailer.php                   simulated e-mail -> notifications table
-src/capsules.php                 capsule queries, open_due_capsules(), access rules, validation
+src/events.php                   publishes capsule.sealed to the SNS topic (LR7, docs/events.md)
+src/capsules.php                 capsule queries, access rules, validation
 src/controllers/                 one file per page group
 views/                           HTML templates (layout.php + one file per page)
 bin/init-db.php                  creates the tables from database/schema.sql
@@ -137,7 +137,7 @@ set in `docker-compose.yml`. The code reads every setting with `config()` in
 | `DB_PASSWORD` | `secret` | |
 | `UPLOAD_DIR` | `storage/uploads` | Upload folder. A relative path starts at the project root. |
 | `MAX_UPLOAD_MB` | `5` | Maximum attachment size, in MB |
-| `MAIL_DELAY_SECONDS` | `3` | How long the simulated "send e-mail" step takes |
+| `EVENTS_TOPIC_ARN` | (empty) | SNS topic for capsule events, e.g. `arn:aws:sns:eu-central-1:<account>:timecapsule-dev-events` (LR7) |
 | `AUTH_ENABLED` | `true` | `false`: no login, everybody is the built-in **Guest** user |
 
 PHP's own upload limits must be a bit larger than `MAX_UPLOAD_MB`, so that the app can show its
@@ -167,25 +167,12 @@ local time; the app stores UTC and shows times in the visitor's time zone.
 
 ## How capsules open
 
-When a capsule's open time has passed, the next page request opens it and adds an "is now open"
-notification. No cron job or background worker is needed.
+Since LR7 the web app does not open capsules. The Lambda function `timecapsule-dev-opener` runs
+every minute from EventBridge Scheduler, sets `opened_at` on capsules whose time has come, and
+publishes the result to the SNS topic. The Lambda function `timecapsule-dev-mailer` then adds
+the "is now open" notification. See `docs/events.md` and `docs/adr/0006-background-jobs.md`.
 
-`public/index.php` calls `open_due_capsules()` (in `src/capsules.php`) at the start of every
-request except `GET /health` and static files, before any page is rendered. It runs one
-`UPDATE ... RETURNING` statement, which only returns the capsules it changed, so two requests at
-the same moment never open the same capsule twice.
-
-Quick test: make a capsule due in the database, then reload the page. With Docker:
-
-```bash
-docker compose exec db psql -U timecapsule -c "UPDATE capsules SET open_at = NOW() - interval '1 minute'"
-```
-
-Or run this SQL in any database client:
-
-```sql
-UPDATE capsules SET open_at = NOW() - interval '1 minute';
-```
+Locally (Docker) capsules stay sealed: the opener exists only in AWS. Check the opening in the deployed setup with the steps in `docs/lab7/README.md`.
 
 ## Deploying to an Ubuntu server
 
