@@ -52,7 +52,7 @@
 
 Целевая группа с проверкой `/health` каждые 10 секунд.
 
-TODO(shot: lab6-p1-alb-form-network) и TODO(shot: lab6-p1-alb-created) балансировщик `lab6-alb` в двух публичных подсетях, listener HTTP:80 на `lab6-tg`.
+![lab6-p1-alb-form-network](shots/lab6-p1-alb-form-network.jpg) и ![lab6-p1-alb-created](shots/lab6-p1-alb-created.jpg) балансировщик `lab6-alb` в двух публичных подсетях, listener HTTP:80 на `lab6-tg`.
 
 TODO(shot: lab6-p1-alb-503) ответ сразу после создания, до группы: 503.
 
@@ -66,11 +66,11 @@ TODO(shot: lab6-p1-alb-503) ответ сразу после создания, �
 
 Версия 1 шаблона `lab6-lt`: AMI AL2023, `t3.micro`, `lab6-nodes`, IMDSv2 обязателен.
 
-TODO(shot: lab6-p1-asg-capacity) группа `lab6-asg` 2/2/4 из `lab6-lt`, `ELB health checks`, grace 300 с.
+![lab6-p1-asg-capacity](shots/lab6-p1-asg-capacity.jpg) группа `lab6-asg` 2/2/4 из `lab6-lt`, `ELB health checks`, grace 300 с.
 
-TODO(shot: lab6-p1-policy-created) политика `lab6-scale-reqs`, target tracking по `Application Load Balancer request count per target`, цель 50, warmup 45 с.
+![lab6-p1-policy-created](shots/lab6-p1-policy-created.jpg) политика `lab6-scale-reqs`, target tracking по `Application Load Balancer request count per target`, цель 50, warmup 45 с.
 
-TODO(shot: lab6-p1-targets-healthy) обе цели `healthy`.
+![lab6-p1-targets-healthy](shots/lab6-p1-targets-healthy.jpg) обе цели `healthy`.
 
 TODO(shot: lab6-p1-server-a) и TODO(shot: lab6-p1-server-b) два разных сервера в ответе балансировщика (hostname и зона).
 
@@ -80,19 +80,19 @@ TODO(shot: lab6-p1-server-a) и TODO(shot: lab6-p1-server-b) два разных
 
 Нагрузка запускалась с ноутбука скриптом `files/load-lab6.sh`: три параллельных цикла `curl` на 600 секунд.
 
-TODO(shot: lab6-p1-alarm-history) переход тревоги `AlarmHigh` в `ALARM`, время.
+![lab6-p1-alarm-history](shots/lab6-p1-alarm-history.jpg) переход тревоги `AlarmHigh` в `ALARM`, время.
 
-TODO(shot: lab6-p1-alarm-graph) график `RequestCountPerTarget`.
+![lab6-p1-alarm-graph](shots/lab6-p1-alarm-graph.jpg) график `RequestCountPerTarget`.
 
-TODO(shot: lab6-p1-activity-up) вкладка `Activity`: группа выросла, в `Cause` причина.
+![lab6-p1-activity-up](shots/lab6-p1-activity-up.jpg) вкладка `Activity`: группа выросла, в `Cause` причина.
 
-TODO(shot: lab6-p1-activity-down) группа вернулась к двум серверам.
+![lab6-p1-activity-down](shots/lab6-p1-activity-down.jpg) группа вернулась к двум серверам.
 
 ответ: TODO(fill: сколько серверов запустила группа на пике и почему не больше четырёх; почему метрика упала после запуска новых серверов). По документации AWS тревога на уменьшение ждёт 15 минут низких значений, а на увеличение срабатывает быстрее, поэтому вверх группа идёт быстрее. TODO(fill: подтвердить таймингами из `Activity` и истории тревог).
 
 ### Завершение Части 1
 
-Группа `lab6-asg` удалена, балансировщик `lab6-alb` удалён, целевая группа, шаблон и две группы безопасности удалены. TODO(shot: lab6-p1-cleanup-empty).
+Группа `lab6-asg` удалена, балансировщик `lab6-alb` удалён, целевая группа, шаблон и две группы безопасности удалены. ![lab6-p1-cleanup-empty](shots/lab6-p1-cleanup-empty.jpg).
 
 ---
 
@@ -134,7 +134,7 @@ TODO(shot: lab6-p2-session-item) элемент сессии в `Explore table i
 
 Шаблон `timecapsule-dev-app-lt` из образа: роль приложения, SG `timecapsule-dev-web-sg` (HTTP только от `timecapsule-dev-alb-public-sg`, 22 от bastion, база доступна так же, как у `app`), IMDSv2.
 
-TODO(shot: lab6-p2-alb-created), TODO(shot: lab6-p2-asg-capacity), TODO(shot: lab6-p2-policy-created) балансировщик, группа и политика.
+![lab6-p2-alb-created](shots/lab6-p2-alb-created.jpg), ![lab6-p2-asg-capacity](shots/lab6-p2-asg-capacity.jpg), ![lab6-p2-policy-created](shots/lab6-p2-policy-created.jpg) балансировщик, группа и политика.
 
 TODO(shot: lab6-p2-eip-released) EIP освобождён, `app` остановлен. TODO(shot: lab6-p2-web-sg-rules) в `web-sg` больше нет 80 от 0.0.0.0/0.
 
