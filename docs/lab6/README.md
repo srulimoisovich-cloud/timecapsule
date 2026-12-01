@@ -112,7 +112,7 @@
 
 Политика `timecapsule-dev-app-sessions` даёт ровно четыре действия на эту таблицу и прикреплена к роли `timecapsule-dev-app-role` рядом с политикой S3.
 
-Код: `src/bootstrap.php`, функция `start_session()`. Вместо `session_save_path()` подключён `Aws\DynamoDb\SessionHandler`, клиент DynamoDB берёт регион из `AWS_REGION` и ключей не требует. Имя таблицы в `SESSIONS_TABLE` (в `.env.example` и в `.env` сервера). Коммит `2244630 sessions: keep login sessions in dynamodb`.
+Код: `src/bootstrap.php`, функция `start_session()`. Вместо `session_save_path()` подключён `Aws\DynamoDb\SessionHandler`, клиент DynamoDB берёт регион из `AWS_REGION` и ключей не требует. Имя таблицы в `SESSIONS_TABLE` (в `.env.example` и в `.env` сервера). Коммит `c8bb6bb sessions: keep login sessions in dynamodb`.
 
 ![deploy](shots/lab6-deploy6-run.jpg)
 
