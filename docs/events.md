@@ -5,7 +5,7 @@
 | Подписчик | Протокол | Raw message delivery | Фильтр | Кто обрабатывает |
 | --- | --- | --- | --- | --- |
 | `timecapsule-dev-mail` (SQS) | очередь | включён | нет, получает все события | `timecapsule-dev-mailer` |
-| почта владельца | email | не поддерживается | `responsePayload.opened` с `exists` (`MessageBody`) | письмо о открытии |
+| почта владельца | email | не поддерживается | `responsePayload.opened` с `exists` (`MessageBody`) | письмо об открытии |
 
 Издатели: веб-приложение (`capsule.sealed`, роль `timecapsule-dev-app-role`, политика `timecapsule-dev-app-events`) и служба Lambda назначения OnSuccess функции `timecapsule-dev-opener` (запись о вызове, роль `timecapsule-dev-opener-role`).
 
@@ -32,7 +32,7 @@
  "responsePayload":{"opened":[38,39]}}
 ```
 
-Запись приходит после каждого успешного вызова, даже когда `opened` пуст: это раз в минуту. Mailer для каждого id создаёт строку в `notifications` ("Your capsule ... is now open."). Пустой массив фильтр почты не пропускает: проверено отдельной очередью с тем же фильтром (пустой `opened` не дошёл, `[7]` дошёл, `capsule.sealed` не дошёл). Поэтому отдельного поля `n` не добавляли.
+Пустой `opened` тоже публикуется, так что тема получает по записи каждую минуту. Mailer для каждого id создаёт строку в `notifications` ("Your capsule ... is now open."). Пустой массив фильтр почты не пропускает: проверено отдельной очередью с тем же фильтром (пустой `opened` не дошёл, `[7]` дошёл, `capsule.sealed` не дошёл). Поэтому отдельного поля `n` не добавляли.
 
 ## Очередь и идемпотентность
 

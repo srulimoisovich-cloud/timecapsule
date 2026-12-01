@@ -1,9 +1,8 @@
 <?php
-// Capsule events (LR7). The web app only publishes an event to the SNS topic and answers the
-// user at once. Lambda functions do the rest: timecapsule-dev-mailer writes the notification rows,
-// timecapsule-dev-opener opens capsules on time. Event formats: docs/events.md.
+// ЛР7: из веб-запроса уходит только сообщение в тему SNS. Строки notifications пишет
+// timecapsule-dev-mailer, капсулы по времени открывает timecapsule-dev-opener (docs/events.md).
 
-function sns_client(): Aws\Sns\SnsClient
+function events_client(): Aws\Sns\SnsClient
 {
     static $client = null;
     return $client ??= new Aws\Sns\SnsClient([
@@ -12,9 +11,8 @@ function sns_client(): Aws\Sns\SnsClient
     ]);
 }
 
-// Publish capsule.sealed. The body has ids and the open time only: no e-mail address and no text.
-// The mailer reads the rest from the database.
-function events_publish_capsule_sealed(array $capsule): void
+// В теле только номера капсулы и владельца и срок открытия; адрес и текст mailer берёт из базы.
+function publish_sealed(array $capsule): void
 {
     $body = json_encode([
         'type' => 'capsule.sealed',
@@ -23,7 +21,7 @@ function events_publish_capsule_sealed(array $capsule): void
         'openAt' => $capsule['open_at'], // UTC, e.g. "2027-01-01 09:30:00"
     ], JSON_UNESCAPED_SLASHES);
 
-    sns_client()->publish([
+    events_client()->publish([
         'TopicArn' => config('EVENTS_TOPIC_ARN'),
         'Message' => $body,
     ]);

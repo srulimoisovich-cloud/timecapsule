@@ -1,6 +1,5 @@
 <?php
-// GET /notifications — the "e-mails" the app would have sent. Rows are written by the
-// timecapsule-dev-mailer Lambda function (see docs/events.md).
+// GET /notifications — список «писем» приложения; строки добавляет Lambda mailer.
 function notifications_index(): void
 {
     $user = require_user();

@@ -68,7 +68,7 @@ function capsule_delete(int $id): void
 
 // ---------- state and access rules ----------
 
-// A capsule is opened only when timecapsule-dev-opener has set opened_at (see docs/events.md).
+// opened_at ставит только расписание (opener), веб-запрос это поле не меняет.
 function capsule_is_opened(array $capsule): bool
 {
     return $capsule['opened_at'] !== null;

@@ -52,8 +52,8 @@ function capsules_store(): void
     $data['user_id'] = (int) $user['id'];
     $capsule = capsule_create($data);
 
-    // 3. Publish capsule.sealed. The mailer Lambda function writes the notification later (docs/events.md).
-    events_publish_capsule_sealed($capsule);
+    // 3. Сообщаем о запечатывании в SNS и не ждём письма: его запишет mailer.
+    publish_sealed($capsule);
 
     flash('success', 'Capsule sealed.');
     redirect('/capsules/' . $capsule['id']);
