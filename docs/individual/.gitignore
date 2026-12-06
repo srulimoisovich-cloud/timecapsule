@@ -1,0 +1,11 @@
+logs/
+_tools/
+.secrets/
+src_raw/
+tmp/
+*.zip
+out*.json
+payload*.json
+.DS_Store
+CONSOLE_TODO.md
+PLACEHOLDERS.txt
