@@ -9,3 +9,5 @@ payload*.json
 .DS_Store
 CONSOLE_TODO.md
 PLACEHOLDERS.txt
+
+~$*
